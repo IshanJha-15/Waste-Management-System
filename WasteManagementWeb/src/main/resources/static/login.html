@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Waste Management</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --bg-color: #0f172a;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: #0f172a;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        .login-card {
+            background: var(--glass-bg);
+            padding: 3rem;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 400px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            text-align: center;
+        }
+
+        h2 { margin-top: 0; font-size: 2rem; margin-bottom: 2rem; }
+
+        .form-group { margin-bottom: 1.5rem; text-align: left; }
+        
+        label { display: block; margin-bottom: 0.5rem; font-size: 0.9rem; color: #cbd5e1; }
+        
+        input {
+            width: 100%;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.2);
+            color: white;
+            box-sizing: border-box;
+            font-size: 1rem;
+            outline: none;
+        }
+        
+        input:focus { border-color: var(--primary); }
+
+        .btn {
+            width: 100%;
+            padding: 1rem;
+            border-radius: 8px;
+            border: none;
+            background: var(--primary);
+            color: white;
+            font-weight: 600;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 1rem;
+        }
+
+        .btn:hover { background: #2563eb; }
+
+        #error-msg {
+            color: #ef4444;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+            display: none;
+        }
+        
+        .hints {
+            margin-top: 2rem;
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+
+        .toggle-link {
+            color: var(--primary);
+            cursor: pointer;
+            text-decoration: underline;
+            margin-top: 1rem;
+            display: inline-block;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-card">
+        <h2 id="form-title">Welcome Back</h2>
+        <div id="error-msg">Invalid credentials</div>
+        <div id="success-msg" style="color: #10b981; margin-bottom: 1rem; font-size: 0.9rem; display: none;"></div>
+        
+        <form id="authForm">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="username" required autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="password" required>
+            </div>
+            <button type="submit" class="btn" id="submit-btn">Sign In</button>
+        </form>
+
+        <a class="toggle-link" id="toggle-mode">Need an account? Register</a>
+        
+        <div class="hints" id="hints">
+            Default credentials:<br>
+            User: <b>user</b> / <b>user</b><br>
+            Admin: <b>admin</b> / <b>admin</b>
+        </div>
+    </div>
+
+    <script>
+        let isLoginMode = true;
+
+        document.getElementById('toggle-mode').addEventListener('click', () => {
+            isLoginMode = !isLoginMode;
+            document.getElementById('form-title').innerText = isLoginMode ? "Welcome Back" : "Create an Account";
+            document.getElementById('submit-btn').innerText = isLoginMode ? "Sign In" : "Register";
+            document.getElementById('toggle-mode').innerText = isLoginMode ? "Need an account? Register" : "Already have an account? Sign In";
+            document.getElementById('hints').style.display = isLoginMode ? "block" : "none";
+            document.getElementById('error-msg').style.display = 'none';
+            document.getElementById('success-msg').style.display = 'none';
+        });
+
+        document.getElementById('authForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData();
+            formData.append('username', document.getElementById('username').value);
+            formData.append('password', document.getElementById('password').value);
+
+            const endpoint = isLoginMode ? '/api/login' : '/api/register';
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok && result.success) {
+                    if (isLoginMode) {
+                        if (result.role === 'ADMIN') {
+                            window.location.href = 'admin_dashboard.html';
+                        } else {
+                            window.location.href = 'user_dashboard.html';
+                        }
+                    } else {
+                        // Registration successful
+                        document.getElementById('success-msg').textContent = result.message;
+                        document.getElementById('success-msg').style.display = 'block';
+                        document.getElementById('error-msg').style.display = 'none';
+                        // Switch to login mode
+                        document.getElementById('toggle-mode').click();
+                    }
+                } else {
+                    const err = document.getElementById('error-msg');
+                    err.textContent = result.message || (isLoginMode ? 'Login failed' : 'Registration failed');
+                    err.style.display = 'block';
+                    document.getElementById('success-msg').style.display = 'none';
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        });
+    </script>
+</body>
+</html>

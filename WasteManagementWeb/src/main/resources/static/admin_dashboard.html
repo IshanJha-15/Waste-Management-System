@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Waste Management</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --bg-color: #0f172a;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: #0f172a;
+            color: white;
+            min-height: 100vh;
+        }
+
+        nav {
+            padding: 1.5rem 3rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.3);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        nav h1 { margin: 0; font-size: 1.5rem; color: var(--primary); }
+        
+        .logout-btn {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 0.5rem 1.5rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .logout-btn:hover { background: rgba(255,255,255,0.1); }
+
+        .container {
+            max-width: 1000px;
+            margin: 4rem auto;
+            padding: 2rem;
+            background: var(--glass-bg);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 2rem;
+        }
+
+        th, td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        th { color: #94a3b8; font-weight: 600; }
+
+        .status-badge {
+            background: rgba(59, 130, 246, 0.2);
+            color: #60a5fa;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        #empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #64748b;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <h1>Admin Dashboard</h1>
+        <button class="logout-btn" onclick="logout()">Logout</button>
+    </nav>
+
+    <div class="container">
+        <h2>Recycling Pickup Requests</h2>
+        <p style="color: #94a3b8;">All requests below have been verified by the AI model as recyclable waste.</p>
+        
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>User</th>
+                    <th>Location</th>
+                    <th>Date/Time</th>
+                    <th>Status</th>
+                    <th>Feedback</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="requestsTableBody">
+                <!-- Data populated by JS -->
+            </tbody>
+        </table>
+        
+        <div id="empty-state">No pickup requests found.</div>
+    </div>
+
+    <script>
+        async function logout() {
+            await fetch('/api/logout');
+            window.location.href = 'index.html';
+        }
+
+        async function loadRequests() {
+            try {
+                const response = await fetch('/api/admin/requests');
+                if (response.status === 401) {
+                    window.location.href = 'login.html';
+                    return;
+                }
+                
+                const data = await response.json();
+                const tbody = document.getElementById('requestsTableBody');
+                tbody.innerHTML = ''; // Clear table before repopulating
+                
+                if (data.length === 0) {
+                    document.getElementById('empty-state').style.display = 'block';
+                    return;
+                } else {
+                    document.getElementById('empty-state').style.display = 'none';
+                }
+
+                data.forEach(req => {
+                    const row = document.createElement('tr');
+                    const dateStr = new Date(req.createdAt).toLocaleString();
+                    const nextStatus = req.status === 'COMPLETED' ? 'PENDING_PICKUP' : 'COMPLETED';
+                    const feedback = req.feedback ? req.feedback : '<span style="color: #64748b;">None</span>';
+                    
+                    row.innerHTML = `
+                        <td>#${req.id}</td>
+                        <td>${req.user.username}</td>
+                        <td>${req.location}</td>
+                        <td>${dateStr}</td>
+                        <td><span class="status-badge">${req.status.replace('_', ' ')}</span></td>
+                        <td>${feedback}</td>
+                        <td>
+                            <button onclick="updateStatus(${req.id}, '${nextStatus}')" style="padding:0.3rem; margin-right:0.5rem; background:var(--primary); color:white; border:none; border-radius:4px; cursor:pointer;">Mark ${nextStatus.replace('_', ' ')}</button>
+                            <button onclick="deleteReq(${req.id})" style="padding:0.3rem; background:#ef4444; color:white; border:none; border-radius:4px; cursor:pointer;">Delete</button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function updateStatus(id, newStatus) {
+            const formData = new URLSearchParams();
+            formData.append('status', newStatus);
+            try {
+                await fetch(`/api/admin/requests/${id}/status`, { method: 'PUT', body: formData });
+                alert(`Successfully marked as ${newStatus.replace('_', ' ')}!`);
+                loadRequests();
+            } catch (e) { console.error(e); }
+        }
+
+        async function deleteReq(id) {
+            if (!confirm('Are you sure you want to delete this request?')) return;
+            try {
+                await fetch(`/api/admin/requests/${id}`, { method: 'DELETE' });
+                alert('Request successfully deleted!');
+                loadRequests();
+            } catch (e) { console.error(e); }
+        }
+
+        loadRequests();
+    </script>
+</body>
+</html>

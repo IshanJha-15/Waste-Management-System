@@ -1,0 +1,9 @@
+DATASET/
+DATASET
+__pycache__/
+.ipynb_checkpoints/
+train_model.py
+*.ipynb
+*.pyc
+Dockerfile
+.dockerignore

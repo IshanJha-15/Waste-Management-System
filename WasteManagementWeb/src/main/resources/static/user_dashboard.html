@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Dashboard - Waste Management</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #10b981;
+            --bg-color: #0f172a;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: #0f172a;
+            color: white;
+            min-height: 100vh;
+        }
+
+        nav {
+            padding: 1.5rem 3rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.3);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        nav h1 { margin: 0; font-size: 1.5rem; color: var(--primary); }
+        
+        .logout-btn {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 0.5rem 1.5rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .logout-btn:hover { background: rgba(255,255,255,0.1); }
+
+        .container {
+            max-width: 600px;
+            margin: 4rem auto;
+            padding: 2rem;
+            background: var(--glass-bg);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .form-group { margin-bottom: 1.5rem; }
+        label { display: block; margin-bottom: 0.5rem; color: #cbd5e1; }
+        input[type="text"], input[type="file"] {
+            width: 100%;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.2);
+            color: white;
+            box-sizing: border-box;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 1rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .btn:hover { background: #059669; }
+
+        .result-card {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            border-radius: 8px;
+            display: none;
+            text-align: center;
+        }
+
+        .success { background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; }
+        .error { background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; }
+
+        #loading { display: none; text-align: center; margin-top: 1rem; color: #cbd5e1; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <h1>User Dashboard</h1>
+        <button class="logout-btn" onclick="logout()">Logout</button>
+    </nav>
+
+    <div class="container">
+        <h2>Submit Waste for Recycling</h2>
+        <p style="color: #94a3b8; margin-bottom: 2rem;">Upload a photo of your waste to classify it. Only recyclable waste will be accepted for pickup.</p>
+        
+        <form id="uploadForm">
+            <div class="form-group">
+                <label style="display:flex; justify-content: space-between;">
+                    Pickup Location Address
+                    <a href="#" id="use-location" style="color:var(--primary); font-size:0.8rem; text-decoration:none;">Use Current Location</a>
+                </label>
+                <input type="text" id="location" required placeholder="e.g. 123 Green St, Apt 4">
+            </div>
+            <div class="form-group">
+                <label>Waste Image</label>
+                <input type="file" id="file" accept="image/*" required>
+            </div>
+            <button type="submit" class="btn">Classify & Submit Request</button>
+        </form>
+
+        <div id="loading">Processing image using AI model...</div>
+        
+        <div id="resultCard" class="result-card"></div>
+
+        <div style="margin-top: 3rem;">
+            <h2>My Requests</h2>
+            <table style="width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem;">
+                <thead>
+                    <tr>
+                        <th style="padding: 1rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); color: #94a3b8;">Location</th>
+                        <th style="padding: 1rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); color: #94a3b8;">Status</th>
+                        <th style="padding: 1rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); color: #94a3b8;">Feedback</th>
+                    </tr>
+                </thead>
+                <tbody id="requestsTableBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function logout() {
+            await fetch('/api/logout');
+            window.location.href = 'index.html';
+        }
+
+        document.getElementById('use-location').addEventListener('click', (e) => {
+            e.preventDefault();
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(position => {
+                    document.getElementById('location').value = `${position.coords.latitude}, ${position.coords.longitude}`;
+                }, () => alert('Unable to retrieve your location'));
+            } else {
+                alert('Geolocation is not supported by your browser');
+            }
+        });
+
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const fileInput = document.getElementById('file');
+            const locationInput = document.getElementById('location');
+            const resultCard = document.getElementById('resultCard');
+            const loading = document.getElementById('loading');
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('location', locationInput.value);
+
+            loading.style.display = 'block';
+            resultCard.style.display = 'none';
+            resultCard.className = 'result-card'; // reset
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                loading.style.display = 'none';
+                
+                resultCard.style.display = 'block';
+                if (response.ok && result.success) {
+                    resultCard.classList.add('success');
+                    resultCard.innerHTML = `
+                        <h3 style="color: #10b981; margin-top: 0;">Success!</h3>
+                        <p>${result.message}</p>
+                        <p style="font-size: 0.9rem; color: #cbd5e1;">Confidence: ${result.confidence}%</p>
+                    `;
+                    document.getElementById('uploadForm').reset();
+                    loadRequests(); // Refresh list
+                } else {
+                    resultCard.classList.add('error');
+                    resultCard.innerHTML = `
+                        <h3 style="color: #ef4444; margin-top: 0;">Rejected</h3>
+                        <p>${result.message}</p>
+                        <p style="font-size: 0.9rem; color: #cbd5e1;">Only 'Recycle waste' is accepted.</p>
+                    `;
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                console.error(err);
+                alert("Error connecting to server. Make sure FastAPI model is running.");
+            }
+        });
+
+        async function loadRequests() {
+            try {
+                const response = await fetch('/api/user/requests');
+                if (!response.ok) return;
+                const data = await response.json();
+                const tbody = document.getElementById('requestsTableBody');
+                tbody.innerHTML = '';
+                data.forEach(req => {
+                    const tr = document.createElement('tr');
+                    let feedbackHtml = req.feedback ? `<span>${req.feedback}</span>` : '';
+                    if (!req.feedback && req.status === 'COMPLETED') {
+                        feedbackHtml = `
+                            <div style="display:flex; gap:0.5rem;">
+                                <input type="text" id="fb-${req.id}" placeholder="Good job!" style="padding:0.3rem; border-radius:4px; border:none;">
+                                <button onclick="submitFeedback(${req.id})" style="padding:0.3rem; background:var(--primary); color:white; border:none; border-radius:4px; cursor:pointer;">Send</button>
+                            </div>
+                        `;
+                    }
+                    tr.innerHTML = `
+                        <td style="padding: 1rem; border-bottom: 1px solid rgba(255,255,255,0.1);">${req.location}</td>
+                        <td style="padding: 1rem; border-bottom: 1px solid rgba(255,255,255,0.1);"><span style="background:rgba(255,255,255,0.1); padding:0.2rem 0.5rem; border-radius:4px;">${req.status.replace('_', ' ')}</span></td>
+                        <td style="padding: 1rem; border-bottom: 1px solid rgba(255,255,255,0.1);">${feedbackHtml}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch(e) { console.error(e); }
+        }
+
+        async function submitFeedback(id) {
+            const input = document.getElementById(`fb-${id}`).value;
+            if (!input) return;
+            const formData = new URLSearchParams();
+            formData.append('feedback', input);
+            try {
+                await fetch(`/api/user/requests/${id}/feedback`, { method: 'POST', body: formData });
+                loadRequests();
+            } catch (e) { console.error(e); }
+        }
+
+        loadRequests();
+    </script>
+</body>
+</html>

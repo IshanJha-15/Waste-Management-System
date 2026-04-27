@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: waste_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: waste_management
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  fastapi:
+    build: .
+    container_name: waste_fastapi
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  webapp:
+    build: ./WasteManagementWeb
+    container_name: waste_springboot
+    ports:
+      - "8080:8080"
+    environment:
+      - DB_URL=jdbc:mysql://db:3306/waste_management?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+      - DB_USER=root
+      - DB_PASS=root
+      - fastapi.url=http://fastapi:8000/predict
+    depends_on:
+      db:
+        condition: service_healthy
+      fastapi:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  db_data:
